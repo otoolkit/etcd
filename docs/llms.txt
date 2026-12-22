@@ -1,0 +1,50 @@
+# ETCDToolbox (etcdtoolbox) — AI 参考
+
+离线可用、可交互、可扩展的 etcd 运维工具箱，专注 etcd 引擎/客户端能力；不依赖也不读取 K8S_* 配置。
+
+## 入口
+
+- CLI: etcdtoolbox
+- 版本: 0.1.0
+- 官网: https://otoolkit.github.io/#etcd
+- 公开 API: etcd_* / ettb_*；配置键前缀: ETTB_*
+- 基础层入口: lib/bootstrap.sh
+- 源码: https://github.com/otoolkit/etcd
+
+## 命令
+
+version / doctor / llms / ai [guide|commands|recipes] / cheat [list|show TOPIC]
+instance list|path|show|add|use|current|remove|validate
+info [-i NAME] / ping [-i NAME] / health [scope] [--json]
+snapshot save FILE | status FILE | verify FILE | restore FILE --data-dir DIR [--apply]
+endpoint health|status|members|db-size [-i NAME] [--endpoints URL] [--cacert FILE] [--cert FILE] [--key FILE]
+extend / embed / api
+
+## 连接参数（profile / 参数接口）
+
+- 优先级：显式参数 > 环境变量 > config 文件 > 内置默认值。
+- 环境变量/配置键：ETTB_ENDPOINTS（默认 https://127.0.0.1:2379）、ETTB_CACERT、ETTB_CERT、ETTB_KEY、ETTB_CLIENT（默认 etcdctl）。
+- CLI 选项：--endpoints URL、--cacert FILE、--cert FILE、--key FILE（cert/key 需成对；CA 可单独提供）。
+- profile 位于 ~/.etcdtoolbox/instances/<name>.conf（KEY=VALUE，不 source）。
+- 调用方（如 k8stoolbox）可把自己的连接参数显式传给 API；本工具箱不读取 K8S_*。
+
+## 公开 API 摘要
+
+- etcd_snapshot_save FILE [连接参数...]
+- etcd_snapshot_status FILE
+- etcd_snapshot_verify FILE（0=合法，5=校验失败）
+- etcd_snapshot_restore SNAPSHOT DATA_DIR [连接参数...]（只恢复到指定 data-dir）
+- etcd_health / etcd_endpoint_health [连接参数...]
+- etcd_endpoint_status [连接参数...]
+- etcd_member_list [连接参数...]
+- etcd_db_size [连接参数...]（每行：ENDPOINT<TAB>BYTES）
+- etcd_client_bin / etcd_client_available / etcd_client_info
+
+连接参数：--endpoints URL --cacert FILE --cert FILE --key FILE --insecure-skip-tls-verify。
+
+## 用法约定
+
+- stdout 只输出数据，日志与进度在 stderr。
+- health --json 输出单行合法 JSON；退出码 1 表示有 FAIL 项。
+- 快照恢复默认演练，--apply 才执行；恢复只负责写 data-dir，不停止/切换控制面。
+- 退出码：0 成功；1 一般错误/巡检 FAIL；2 用法错；3 前置不满足；4 网络失败；5 校验失败。
