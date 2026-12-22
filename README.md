@@ -6,7 +6,7 @@
 
 > 当前版本 **0.1.0**：连接 profile、统一连接参数接口、端点健康/状态、成员查询与快照 save/status/verify/restore 原语已实现。
 
-> 统一官网：[https://otoolkit.github.io/#etcd](https://otoolkit.github.io/#etcd) · 所属组织：[OToolkit](https://github.com/otoolkit)
+> 统一官网：[OToolkit 工具箱矩阵](https://otoolkit.github.io/toolboxes/) · [AI 使用指南](https://otoolkit.github.io/ai-guide/) · [站点 llms.txt](https://otoolkit.github.io/llms.txt) · 所属组织：[OToolkit](https://github.com/otoolkit)
 
 ## 与 k8stoolbox 的分层
 
