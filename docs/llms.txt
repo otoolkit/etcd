@@ -7,7 +7,9 @@
 - CLI: etcdtoolbox
 - 版本: 0.1.0
 - 官网: https://otoolkit.github.io/toolboxes/
-- AI 使用指南: https://otoolkit.github.io/ai-guide/
+- 离线使用指南: https://otoolkit.github.io/usage/
+- 离线人工使用: 直接运行 `etcdtoolbox` 进入交互菜单；--help / doctor / cheat 离线可用，无需联网与 AI
+- AI 使用指南（可选）: https://otoolkit.github.io/ai-guide/
 - 站点总览: https://otoolkit.github.io/llms.txt
 - 公开 API: etcd_* / ettb_*；配置键前缀: ETTB_*
 - 基础层入口: lib/bootstrap.sh
