@@ -67,7 +67,7 @@ _ettb_inst_add() {
   __dir=$(etcd_instance_dir) || return $?
   __file=$(etcd_instance_file "$__name") || { log_error "实例名非法: $__name"; return "$SK_USAGE"; }
   if [ -e "$__file" ] && [ "${__inst_force:-}" != "1" ]; then
-    log_error "实例已存在: $__name（加 --force 覆盖）"
+    log_error "实例已存在: ${__name}（加 --force 覆盖）"
     return "$SK_PRECOND"
   fi
 

@@ -5,7 +5,7 @@
 ## 入口
 
 - CLI: etcdtoolbox
-- 版本: 0.1.0
+- 版本: 0.2.0
 - 官网: https://otoolkit.github.io/toolboxes/
 - 离线使用指南: https://otoolkit.github.io/usage/
 - 离线人工使用: 直接运行 `etcdtoolbox` 进入交互菜单；--help / doctor / cheat 离线可用，无需联网与 AI
@@ -21,7 +21,9 @@ version / doctor / llms / ai [guide|commands|recipes] / cheat [list|show TOPIC]
 instance list|path|show|add|use|current|remove|validate
 info [-i NAME] / ping [-i NAME] / health [scope] [--json]
 snapshot save FILE | status FILE | verify FILE | restore FILE --data-dir DIR [--apply]
-endpoint health|status|members|db-size [-i NAME] [--endpoints URL] [--cacert FILE] [--cert FILE] [--key FILE]
+endpoint health|status|members|db-size|alarms|leader|raft [-i NAME] [--endpoints URL] [--cacert FILE] [--cert FILE] [--key FILE]
+member list | add NAME --peer-urls URLS [--apply] | remove ID [--apply]
+maintenance defrag | compact REVISION | alarm-disarm [--apply]
 extend / embed / api
 
 ## 连接参数（profile / 参数接口）
@@ -41,7 +43,13 @@ extend / embed / api
 - etcd_health / etcd_endpoint_health [连接参数...]
 - etcd_endpoint_status [连接参数...]
 - etcd_member_list [连接参数...]
+- etcd_member_add NAME PEER_URLS [连接参数...] / etcd_member_remove MEMBER_ID [连接参数...]
 - etcd_db_size [连接参数...]（每行：ENDPOINT<TAB>BYTES）
+- etcd_endpoint_status_json [连接参数...]
+- etcd_leader [连接参数...]（leader_id / leader_endpoint）
+- etcd_raft_status [连接参数...]（各成员 member_id/leader/raftTerm/raftIndex/raftAppliedIndex）
+- etcd_alarm_list [连接参数...] / etcd_alarm_disarm [连接参数...]
+- etcd_defrag [连接参数...] / etcd_compact REVISION [连接参数...]
 - etcd_client_bin / etcd_client_available / etcd_client_info
 
 连接参数：--endpoints URL --cacert FILE --cert FILE --key FILE --insecure-skip-tls-verify。
@@ -50,5 +58,5 @@ extend / embed / api
 
 - stdout 只输出数据，日志与进度在 stderr。
 - health --json 输出单行合法 JSON；退出码 1 表示有 FAIL 项。
-- 快照恢复默认演练，--apply 才执行；恢复只负责写 data-dir，不停止/切换控制面。
+- 快照恢复、成员增删（member add/remove）、维护操作（defrag/compact/alarm-disarm）默认演练，--apply 才执行；快照恢复只负责写 data-dir，不停止/切换控制面。
 - 退出码：0 成功；1 一般错误/巡检 FAIL；2 用法错；3 前置不满足；4 网络失败；5 校验失败。

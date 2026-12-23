@@ -44,7 +44,7 @@ case " $* " in
   *" endpoint status "*)
     case " $* " in
       *" -w json "*)
-        printf '[{"Endpoint":"https://etcd-1:2379","Status":{"dbSize":2048}},{"Endpoint":"https://etcd-2:2379","Status":{"dbSize":4096}}]\n'
+        printf '[{"Endpoint":"https://etcd-1:2379","Status":{"header":{"member_id":111},"leader":111,"raftTerm":5,"raftIndex":100,"raftAppliedIndex":99,"dbSize":2048}},{"Endpoint":"https://etcd-2:2379","Status":{"header":{"member_id":222},"leader":111,"raftTerm":5,"raftIndex":100,"raftAppliedIndex":100,"dbSize":4096}}]\n'
         ;;
       *)
         printf 'ENDPOINT\tID\tVERSION\tDB SIZE\tIS LEADER\nhttps://127.0.0.1:2379\tabc\t3.5.0\t2.0 kB\ttrue\n'
@@ -54,6 +54,35 @@ case " $* " in
     ;;
   *" member list "*)
     printf 'ID\tSTATUS\tNAME\tPEER ADDRS\tCLIENT ADDRS\nabc\tstarted\tetcd-1\thttps://10.0.0.1:2380\thttps://10.0.0.1:2379\n'
+    exit 0
+    ;;
+  *" alarm list "*)
+    printf 'memberID:111 alarm:NOSPACE\n'
+    exit 0
+    ;;
+  *" alarm disarm "*)
+    [ "${MOCK_ALARM_FAIL:-0}" = "1" ] && exit 1
+    printf 'alarm disarmed\n'
+    exit 0
+    ;;
+  *" member add "*)
+    [ "${MOCK_MEMBER_FAIL:-0}" = "1" ] && exit 1
+    printf 'Member 333 added to cluster\n'
+    exit 0
+    ;;
+  *" member remove "*)
+    [ "${MOCK_MEMBER_FAIL:-0}" = "1" ] && exit 1
+    printf 'Member 222 removed from cluster\n'
+    exit 0
+    ;;
+  *" defrag "*)
+    [ "${MOCK_DEFRAG_FAIL:-0}" = "1" ] && exit 1
+    printf 'Finished defragmenting etcd member[111]\n'
+    exit 0
+    ;;
+  *" compact "*)
+    [ "${MOCK_COMPACT_FAIL:-0}" = "1" ] && exit 1
+    printf 'compacted revision 100\n'
     exit 0
     ;;
   *" --version "* | *" version "*)
@@ -148,6 +177,57 @@ assert_contains "$out" "etcd-1" "member_list prints members"
 out=$(api_call etcd_db_size --endpoints https://etcd-1:2379 2>/dev/null)
 assert_contains "$out" "https://etcd-1:2379	2048" "db_size first endpoint"
 assert_contains "$out" "https://etcd-2:2379	4096" "db_size second endpoint"
+
+# CASE: alarms / leader / raft / status json
+API_EXTRA_ENV=()
+out=$(api_call etcd_alarm_list --endpoints https://etcd-1:2379 2>/dev/null)
+assert_contains "$out" "NOSPACE" "alarm_list prints alarms"
+assert_exit_code 0 api_call etcd_alarm_disarm --endpoints https://etcd-1:2379
+API_EXTRA_ENV=(MOCK_ALARM_FAIL=1)
+assert_exit_code 1 api_call etcd_alarm_disarm --endpoints https://etcd-1:2379
+API_EXTRA_ENV=()
+out=$(api_call etcd_endpoint_status_json --endpoints https://etcd-1:2379 2>/dev/null)
+assert_contains "$out" '"Endpoint":"https://etcd-1:2379"' "endpoint_status_json prints raw json"
+out=$(api_call etcd_leader --endpoints https://etcd-1:2379 2>/dev/null)
+assert_contains "$out" "leader_id=111" "leader prints leader_id"
+assert_contains "$out" "leader_endpoint=https://etcd-1:2379" "leader prints leader_endpoint"
+out=$(api_call etcd_raft_status --endpoints https://etcd-1:2379 2>/dev/null)
+assert_contains "$out" "RAFT_APPLIED_INDEX" "raft_status prints header"
+assert_contains "$out" "https://etcd-2:2379" "raft_status lists members"
+
+# CASE: member add / remove
+: >"$MOCK_LOG"
+assert_exit_code 0 api_call etcd_member_add etcd-3 https://10.0.0.3:2380 --endpoints https://etcd-1:2379
+log=$(cat "$MOCK_LOG")
+assert_contains "$log" "member add etcd-3 --peer-urls=https://10.0.0.3:2380" "member_add passes name and peer urls"
+assert_exit_code 2 api_call etcd_member_add etcd-4
+API_EXTRA_ENV=(MOCK_MEMBER_FAIL=1)
+assert_exit_code 1 api_call etcd_member_add etcd-4 https://10.0.0.4:2380 --endpoints https://etcd-1:2379
+API_EXTRA_ENV=()
+assert_exit_code 0 api_call etcd_member_remove 222 --endpoints https://etcd-1:2379
+assert_exit_code 2 api_call etcd_member_remove zzz
+API_EXTRA_ENV=(MOCK_MEMBER_FAIL=1)
+assert_exit_code 1 api_call etcd_member_remove 222 --endpoints https://etcd-1:2379
+API_EXTRA_ENV=()
+
+# CASE: defrag / compact
+: >"$MOCK_LOG"
+out=$(api_call etcd_defrag --endpoints https://etcd-1:2379 2>/dev/null)
+assert_contains "$out" "Finished defragmenting" "defrag prints etcdctl output"
+log=$(cat "$MOCK_LOG")
+assert_contains "$log" " defrag" "defrag invokes etcdctl defrag"
+: >"$MOCK_LOG"
+out=$(api_call etcd_compact 100 --endpoints https://etcd-1:2379 2>/dev/null)
+assert_contains "$out" "compacted revision 100" "compact prints etcdctl output"
+log=$(cat "$MOCK_LOG")
+assert_contains "$log" " compact 100" "compact passes revision"
+assert_exit_code 2 api_call etcd_compact abc --endpoints https://etcd-1:2379
+assert_exit_code 2 api_call etcd_compact 0 --endpoints https://etcd-1:2379
+API_EXTRA_ENV=(MOCK_COMPACT_FAIL=1)
+assert_exit_code 1 api_call etcd_compact 100 --endpoints https://etcd-1:2379
+API_EXTRA_ENV=(MOCK_DEFRAG_FAIL=1)
+assert_exit_code 1 api_call etcd_defrag --endpoints https://etcd-1:2379
+API_EXTRA_ENV=()
 
 # CASE: 缺 etcdctl 返回前置条件错
 API_EXTRA_ENV=(ETTB_CLIENT=no-such-etcdctl)

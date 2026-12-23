@@ -26,11 +26,12 @@ cmd_cheat() {
 
 cheat_list() {
   cat <<'EOF'
-snapshot   快照 save / status / verify / restore
-endpoint   端点健康与状态
-member     成员列表与增删
-keys       key 查询
-etcd       etcd 速查总览
+snapshot    快照 save / status / verify / restore
+endpoint    端点健康/状态/告警/leader/raft
+member      成员 list / add / remove
+maintenance 维护操作（defrag / compact / alarm-disarm）
+keys        key 查询
+etcd        etcd 速查总览
 EOF
   return 0
 }
@@ -61,6 +62,9 @@ EOF
 etcdtoolbox endpoint health -i INSTANCE
 etcdtoolbox endpoint status -i INSTANCE
 etcdtoolbox endpoint db-size -i INSTANCE
+etcdtoolbox endpoint alarms -i INSTANCE
+etcdtoolbox endpoint leader -i INSTANCE
+etcdtoolbox endpoint raft -i INSTANCE
 
 # 手工 etcdctl
 etcdctl --endpoints=https://127.0.0.1:2379 \
@@ -73,12 +77,27 @@ EOF
       ;;
     member)
       cat <<'EOF'
-etcdtoolbox endpoint members -i INSTANCE
+etcdtoolbox member list -i INSTANCE
+etcdtoolbox member add etcd-4 --peer-urls https://10.0.0.14:2380 -i INSTANCE --apply
+etcdtoolbox member remove <member-id> -i INSTANCE --apply
 
 # 手工 etcdctl
 etcdctl member list -w table
 etcdctl member add etcd-4 --peer-urls=https://10.0.0.14:2380
 etcdctl member remove <member-id>
+EOF
+      ;;
+    maintenance)
+      cat <<'EOF'
+etcdtoolbox maintenance defrag -i INSTANCE --apply
+etcdtoolbox maintenance compact 100 -i INSTANCE --apply
+etcdtoolbox maintenance alarm-disarm -i INSTANCE --apply
+
+# 手工 etcdctl
+etcdctl alarm list
+etcdctl alarm disarm
+etcdctl defrag
+etcdctl compact 100
 EOF
       ;;
     keys)
@@ -116,7 +135,7 @@ etcdtoolbox snapshot save /tmp/etcd.snapshot -i local
 EOF
       ;;
     *)
-      etcd_suggest_action "$__topic" snapshot endpoint member keys etcd
+      etcd_suggest_action "$__topic" snapshot endpoint member maintenance keys etcd
       return "$SK_USAGE"
       ;;
   esac

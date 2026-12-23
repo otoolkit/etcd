@@ -59,6 +59,14 @@ ai_recipes() {
 端点状态	etcdtoolbox endpoint status -i prod	etcdctl endpoint status -w table
 成员列表	etcdtoolbox endpoint members -i prod	etcdctl member list -w table
 DB 大小	etcdtoolbox endpoint db-size -i prod	输出 ENDPOINT<TAB>BYTES
+告警列表	etcdtoolbox endpoint alarms -i prod	etcdctl alarm list
+Leader	etcdtoolbox endpoint leader -i prod	输出 leader_id / leader_endpoint
+RAFT	etcdtoolbox endpoint raft -i prod	各成员 member_id/leader/term/index
+成员加入	etcdtoolbox member add etcd-4 --peer-urls https://10.0.0.14:2380 -i prod --apply	默认演练，--apply 才执行
+成员移除	etcdtoolbox member remove <id> -i prod --apply	默认演练，--apply 才执行
+清理碎片	etcdtoolbox maintenance defrag -i prod --apply	默认演练，--apply 才执行
+压缩 revision	etcdtoolbox maintenance compact REV -i prod --apply	默认演练，--apply 才执行
+解除告警	etcdtoolbox maintenance alarm-disarm -i prod --apply	默认演练，--apply 才执行
 快照保存	etcdtoolbox snapshot save /tmp/etcd.snapshot -i prod	etcdctl snapshot save
 快照校验	etcdtoolbox snapshot verify /tmp/etcd.snapshot	校验失败返回 5
 快照恢复	etcdtoolbox snapshot restore /tmp/etcd.snapshot --data-dir /var/lib/etcd-restore --apply	只恢复快照到 data-dir，不编排停服

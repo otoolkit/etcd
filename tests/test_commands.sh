@@ -47,7 +47,7 @@ case " $* " in
   *" endpoint status "*)
     case " $* " in
       *" -w json "*)
-        printf '[{"Endpoint":"https://etcd-1:2379","Status":{"dbSize":2048}},{"Endpoint":"https://etcd-2:2379","Status":{"dbSize":4096}}]\n'
+        printf '[{"Endpoint":"https://etcd-1:2379","Status":{"header":{"member_id":111},"leader":111,"raftTerm":5,"raftIndex":100,"raftAppliedIndex":99,"dbSize":2048}},{"Endpoint":"https://etcd-2:2379","Status":{"header":{"member_id":222},"leader":111,"raftTerm":5,"raftIndex":100,"raftAppliedIndex":100,"dbSize":4096}}]\n'
         ;;
       *)
         printf 'ENDPOINT\tID\tVERSION\tDB SIZE\tIS LEADER\nhttps://127.0.0.1:2379\tabc\t3.5.0\t2.0 kB\ttrue\n'
@@ -57,6 +57,35 @@ case " $* " in
     ;;
   *" member list "*)
     printf 'ID\tSTATUS\tNAME\tPEER ADDRS\tCLIENT ADDRS\nabc\tstarted\tetcd-1\thttps://10.0.0.1:2380\thttps://10.0.0.1:2379\n'
+    exit 0
+    ;;
+  *" alarm list "*)
+    printf 'memberID:111 alarm:NOSPACE\n'
+    exit 0
+    ;;
+  *" alarm disarm "*)
+    [ "${MOCK_ALARM_FAIL:-0}" = "1" ] && exit 1
+    printf 'alarm disarmed\n'
+    exit 0
+    ;;
+  *" member add "*)
+    [ "${MOCK_MEMBER_FAIL:-0}" = "1" ] && exit 1
+    printf 'Member 333 added to cluster\n'
+    exit 0
+    ;;
+  *" member remove "*)
+    [ "${MOCK_MEMBER_FAIL:-0}" = "1" ] && exit 1
+    printf 'Member 222 removed from cluster\n'
+    exit 0
+    ;;
+  *" defrag "*)
+    [ "${MOCK_DEFRAG_FAIL:-0}" = "1" ] && exit 1
+    printf 'Finished defragmenting etcd member[111]\n'
+    exit 0
+    ;;
+  *" compact "*)
+    [ "${MOCK_COMPACT_FAIL:-0}" = "1" ] && exit 1
+    printf 'compacted revision 100\n'
     exit 0
     ;;
   *" --version "* | *" version "*)
@@ -126,6 +155,14 @@ assert_contains "$out" "etcd-1" "endpoint members lists members"
 out=$("$ENTRY" endpoint db-size -i demo 2>/dev/null)
 assert_contains "$out" "https://etcd-1:2379" "endpoint db-size lists endpoints"
 assert_exit_code 2 "$ENTRY" endpoint nonsense
+out=$("$ENTRY" endpoint alarms -i demo 2>/dev/null)
+assert_contains "$out" "NOSPACE" "endpoint alarms lists alarms"
+out=$("$ENTRY" endpoint leader -i demo 2>/dev/null)
+assert_contains "$out" "leader_id=111" "endpoint leader prints leader id"
+assert_contains "$out" "leader_endpoint=https://etcd-1:2379" "endpoint leader prints leader endpoint"
+out=$("$ENTRY" endpoint raft -i demo 2>/dev/null)
+assert_contains "$out" "RAFT_APPLIED_INDEX" "endpoint raft prints header"
+assert_contains "$out" "https://etcd-2:2379" "endpoint raft lists members"
 
 SNAP="$TEST_TMP_ROOT/etcd.snapshot"
 assert_exit_code 0 "$ENTRY" snapshot save "$SNAP" -i demo
@@ -146,6 +183,36 @@ assert_exit_code 2 "$ENTRY" snapshot nonsense
 DATA2="$TEST_TMP_ROOT/restore-apply"
 assert_exit_code 0 "$ENTRY" snapshot restore "$SNAP" --data-dir "$DATA2" --apply
 assert_true test -f "$DATA2/member_id"
+
+# member / maintenance
+out=$("$ENTRY" member list -i demo 2>/dev/null)
+assert_contains "$out" "etcd-1" "member list shows members"
+out=$("$ENTRY" member add etcd-3 --peer-urls https://10.0.0.3:2380 -i demo 2>/dev/null)
+assert_contains "$out" "member add etcd-3 --peer-urls https://10.0.0.3:2380 --apply" "member add dry-run prints hint"
+out=$("$ENTRY" member add etcd-3 --peer-urls https://10.0.0.3:2380 -i demo --apply 2>/dev/null)
+assert_contains "$out" "Member 333 added" "member add applies"
+out=$("$ENTRY" member remove 222 -i demo 2>/dev/null)
+assert_contains "$out" "member remove 222 --apply" "member remove dry-run prints hint"
+out=$("$ENTRY" member remove 222 -i demo --apply 2>/dev/null)
+assert_contains "$out" "Member 222 removed" "member remove applies"
+assert_exit_code 2 "$ENTRY" member no-such-action
+assert_exit_code 2 "$ENTRY" member add etcd-4 -i demo
+assert_exit_code 2 "$ENTRY" member remove zzz -i demo
+out=$("$ENTRY" maintenance defrag -i demo 2>/dev/null)
+assert_contains "$out" "maintenance defrag --apply" "defrag dry-run prints hint"
+out=$("$ENTRY" maintenance defrag -i demo --apply 2>/dev/null)
+assert_contains "$out" "Finished defragmenting" "defrag applies"
+out=$("$ENTRY" maintenance compact 100 -i demo 2>/dev/null)
+assert_contains "$out" "maintenance compact 100 --apply" "compact dry-run prints hint"
+out=$("$ENTRY" maintenance compact 100 -i demo --apply 2>/dev/null)
+assert_contains "$out" "compacted revision 100" "compact applies"
+assert_exit_code 2 "$ENTRY" maintenance compact abc -i demo
+assert_exit_code 2 "$ENTRY" maintenance compact 0 -i demo
+out=$("$ENTRY" maintenance alarm-disarm -i demo 2>/dev/null)
+assert_contains "$out" "maintenance alarm-disarm --apply" "alarm-disarm dry-run prints hint"
+out=$("$ENTRY" maintenance alarm-disarm -i demo --apply 2>/dev/null)
+assert_contains "$out" "alarm disarmed" "alarm-disarm applies"
+assert_exit_code 2 "$ENTRY" maintenance nope
 
 out=$("$ENTRY" health --json 2>/dev/null)
 assert_contains "$out" '"ok"' "health json has ok"

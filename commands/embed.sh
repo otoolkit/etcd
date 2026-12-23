@@ -190,6 +190,15 @@ shellkit 只用调用方已加载的那一份，目标自带的 vendor/shellkit 
 | \`etcd_endpoint_status [连接参数...]\` | etcdctl endpoint status -w table |
 | \`etcd_db_size [连接参数...]\` | 输出每个端点 dbSize（ENDPOINT<TAB>BYTES） |
 | \`etcd_member_list [连接参数...]\` | etcdctl member list -w table |
+| \`etcd_endpoint_status_json [连接参数...]\` | 输出原始 endpoint status JSON |
+| \`etcd_leader [连接参数...]\` | 输出 leader_id / leader_endpoint |
+| \`etcd_raft_status [连接参数...]\` | 输出各成员 member_id/leader/raft 状态表 |
+| \`etcd_alarm_list [连接参数...]\` | etcdctl alarm list |
+| \`etcd_alarm_disarm [连接参数...]\` | etcdctl alarm disarm（解除告警） |
+| \`etcd_member_add NAME PEER_URLS [连接参数...]\` | etcdctl member add |
+| \`etcd_member_remove MEMBER_ID [连接参数...]\` | etcdctl member remove |
+| \`etcd_defrag [连接参数...]\` | etcdctl defrag |
+| \`etcd_compact REVISION [连接参数...]\` | etcdctl compact |
 
 ## 退出码（全工具箱统一）
 

@@ -18,3 +18,24 @@ out=$(env -u ETTB_ENDPOINTS -u ETTB_CACERT -u ETTB_CERT -u ETTB_KEY ETCD_ENDPOIN
   printf "%s\n" "${_ETCD_CONN_ARGS[0]}"
 ' _ "$TEST_ROOT" 2>/dev/null)
 assert_eq "--endpoints=https://127.0.0.1:2379" "$out" "etcd toolbox ignores K8S_*/ETCD_* config"
+
+# CASE: 相对路径输入必须规范化为绝对 SHELLKIT_ROOT（cd 之后仍可读）
+rel="$TEST_TMP_ROOT/rels-$$"
+mkdir -p "$rel/proj/vendor/shellkit/lib"
+: >"$rel/proj/vendor/shellkit/lib/bootstrap.sh"
+echo "9.9.9" >"$rel/proj/vendor/shellkit/VERSION"
+rc=0
+out=$(env -u SHELLKIT_DIR -u SHELLKIT_ROOT -u SHELLKIT_LIB -u SHELLKIT_LOADED -u SK_VERSION \
+  bash -c '
+    set -u
+    cd "'"$rel"'/proj" || exit 2
+    . "'"$TEST_ROOT"'/lib/find_shellkit.sh"
+    load_shellkit . >/dev/null 2>&1 || exit 3
+    printf "ROOT=%s\n" "$SHELLKIT_ROOT"
+    cd /
+    [ -r "$SHELLKIT_ROOT/VERSION" ] && echo AFTER-CD-OK || echo AFTER-CD-BROKEN
+  ') || rc=$?
+assert_eq "0" "$rc" "relative BASE load exits 0"
+assert_contains "$out" "ROOT=/" "relative BASE yields absolute SHELLKIT_ROOT"
+assert_contains "$out" "AFTER-CD-OK" "relative BASE SHELLKIT_ROOT readable after cd"
+assert_not_contains "$out" "AFTER-CD-BROKEN" "relative BASE SHELLKIT_ROOT must not break after cd"
