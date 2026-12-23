@@ -10,7 +10,7 @@ assert_eq "$want" "$out" "--version prints the project version"
 
 assert_exit_code 0 "$ENTRY" --help
 out=$("$ENTRY" --help 2>/dev/null)
-for c in version doctor llms ai cheat extend embed api instance info ping health snapshot endpoint; do
+for c in version doctor llms ai cheat extend embed api instance info ping health snapshot endpoint member maintenance; do
   assert_contains "$out" "$c" "help lists command $c"
 done
 assert_exit_code 2 "$ENTRY" definitely-not-a-command

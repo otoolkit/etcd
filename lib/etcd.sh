@@ -1123,3 +1123,244 @@ etcd_ping_instance() {
   fi
   return "$SK_NET"
 }
+
+# ---------- 领域 API：alarms / leader / raft ----------
+
+# _etcd_json_num LINE KEY —— 从单行 JSON 中取第一个数字字段（内部用）
+_etcd_json_num() {
+  local __line=${1:-} __key=${2:-} __val=""
+  __val=$(printf '%s\n' "$__line" | sed -n 's/.*"'"$__key"'"[[:space:]]*:[[:space:]]*\([0-9][0-9]*\).*/\1/p')
+  printf '%s' "$__val"
+  return 0
+}
+
+# etcd_endpoint_status_json [连接参数...] —— etcdctl endpoint status -w json
+# @exitcode 0 成功
+# @exitcode 3 缺 etcdctl / 连接配置不完整
+# @exitcode 1 查询失败
+# @stability stable
+etcd_endpoint_status_json() {
+  local __bin="" __raw=""
+  __bin=$(etcd_client_bin)
+  if ! os_has_cmd "$__bin"; then
+    log_error "缺少 etcd 客户端: $__bin"
+    return "$SK_PRECOND"
+  fi
+  _etcd_conn_parse "$@" || return $?
+  _etcd_conn_resolve strict || return $?
+  __raw=$(env ETCDCTL_API=3 "$__bin" ${_ETCD_CONN_ARGS[@]+"${_ETCD_CONN_ARGS[@]}"} endpoint status -w json 2>/dev/null) || {
+    log_error "etcd endpoint status 查询失败"
+    return "$SK_ERR"
+  }
+  if [ -z "$__raw" ]; then
+    log_error "etcd endpoint status 返回为空"
+    return "$SK_ERR"
+  fi
+  printf '%s\n' "$__raw"
+  return 0
+}
+
+# etcd_leader [连接参数...] —— 输出当前 leader（leader_id + leader_endpoint）
+# @exitcode 0 成功
+# @exitcode 3 缺 etcdctl / 连接配置不完整
+# @exitcode 1 查询失败
+# @stability stable
+etcd_leader() {
+  local __raw="" __line="" __ep="" __mid="" __leader=""
+  local __leader_id="" __leader_ep=""
+  __raw=$(etcd_endpoint_status_json "$@") || return $?
+  while IFS= read -r __line; do
+    [ -n "$__line" ] || continue
+    __ep=$(printf '%s\n' "$__line" | sed -n 's/.*"Endpoint"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p')
+    __mid=$(_etcd_json_num "$__line" member_id)
+    __leader=$(_etcd_json_num "$__line" leader)
+    [ -n "$__leader" ] || continue
+    [ -n "$__leader_id" ] || __leader_id="$__leader"
+    if [ -n "$__mid" ] && [ "$__mid" = "$__leader" ]; then
+      __leader_ep="$__ep"
+    fi
+  done <<EOF
+$(printf '%s\n' "$__raw" | awk '{ gsub(/\},\{/, "}\n{") ; print }')
+EOF
+  printf 'leader_id=%s\nleader_endpoint=%s\n' "${__leader_id:-0}" "${__leader_ep:--}"
+  return 0
+}
+
+# etcd_raft_status [连接参数...] —— 输出各成员 leader/raft 状态表
+# @exitcode 0 成功
+# @exitcode 3 缺 etcdctl / 连接配置不完整
+# @exitcode 1 查询失败
+# @stability stable
+etcd_raft_status() {
+  local __raw="" __line="" __ep="" __mid="" __leader="" __term="" __idx="" __applied=""
+  __raw=$(etcd_endpoint_status_json "$@") || return $?
+  printf 'ENDPOINT\tMEMBER_ID\tLEADER\tRAFT_TERM\tRAFT_INDEX\tRAFT_APPLIED_INDEX\n'
+  while IFS= read -r __line; do
+    [ -n "$__line" ] || continue
+    __ep=$(printf '%s\n' "$__line" | sed -n 's/.*"Endpoint"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p')
+    [ -n "$__ep" ] || continue
+    __mid=$(_etcd_json_num "$__line" member_id)
+    __leader=$(_etcd_json_num "$__line" leader)
+    __term=$(_etcd_json_num "$__line" raftTerm)
+    __idx=$(_etcd_json_num "$__line" raftIndex)
+    __applied=$(_etcd_json_num "$__line" raftAppliedIndex)
+    printf '%s\t%s\t%s\t%s\t%s\t%s\n' "$__ep" "${__mid:--}" "${__leader:--}" "${__term:--}" "${__idx:--}" "${__applied:--}"
+  done <<EOF
+$(printf '%s\n' "$__raw" | awk '{ gsub(/\},\{/, "}\n{") ; print }')
+EOF
+  return 0
+}
+
+# etcd_alarm_list [连接参数...] —— etcdctl alarm list
+# @exitcode 0 成功
+# @exitcode 3 缺 etcdctl / 连接配置不完整
+# @exitcode 1 查询失败
+# @stability stable
+etcd_alarm_list() {
+  local __bin=""
+  __bin=$(etcd_client_bin)
+  if ! os_has_cmd "$__bin"; then
+    log_error "缺少 etcd 客户端: $__bin"
+    return "$SK_PRECOND"
+  fi
+  _etcd_conn_parse "$@" || return $?
+  _etcd_conn_resolve strict || return $?
+  if ! env ETCDCTL_API=3 "$__bin" ${_ETCD_CONN_ARGS[@]+"${_ETCD_CONN_ARGS[@]}"} alarm list; then
+    log_error "etcd alarm list 失败"
+    return "$SK_ERR"
+  fi
+  return 0
+}
+
+# etcd_alarm_disarm [连接参数...] —— etcdctl alarm disarm（解除所有告警）
+# @exitcode 0 成功
+# @exitcode 3 缺 etcdctl / 连接配置不完整
+# @exitcode 1 执行失败
+# @stability stable
+etcd_alarm_disarm() {
+  local __bin=""
+  __bin=$(etcd_client_bin)
+  if ! os_has_cmd "$__bin"; then
+    log_error "缺少 etcd 客户端: $__bin"
+    return "$SK_PRECOND"
+  fi
+  _etcd_conn_parse "$@" || return $?
+  _etcd_conn_resolve strict || return $?
+  if ! env ETCDCTL_API=3 "$__bin" ${_ETCD_CONN_ARGS[@]+"${_ETCD_CONN_ARGS[@]}"} alarm disarm; then
+    log_error "etcd alarm disarm 失败"
+    return "$SK_ERR"
+  fi
+  return 0
+}
+
+# ---------- 领域 API：成员管理与维护操作 ----------
+
+# etcd_member_add NAME PEER_URLS [连接参数...] —— etcdctl member add
+# @exitcode 0 成功
+# @exitcode 2 参数错
+# @exitcode 3 缺 etcdctl / 连接配置不完整
+# @exitcode 1 执行失败
+# @stability stable
+etcd_member_add() {
+  local __name=${1:-} __urls=${2:-} __bin=""
+  if [ -z "$__name" ] || [ -z "$__urls" ]; then
+    log_error "用法: etcd_member_add <name> <peer-urls> [连接参数...]"
+    return "$SK_USAGE"
+  fi
+  shift 2 || true
+  __bin=$(etcd_client_bin)
+  if ! os_has_cmd "$__bin"; then
+    log_error "缺少 etcd 客户端: $__bin"
+    return "$SK_PRECOND"
+  fi
+  _etcd_conn_parse "$@" || return $?
+  _etcd_conn_resolve strict || return $?
+  if ! env ETCDCTL_API=3 "$__bin" ${_ETCD_CONN_ARGS[@]+"${_ETCD_CONN_ARGS[@]}"} member add "$__name" --peer-urls="$__urls"; then
+    log_error "etcd member add 失败: $__name"
+    return "$SK_ERR"
+  fi
+  return 0
+}
+
+# etcd_member_remove MEMBER_ID [连接参数...] —— etcdctl member remove
+# @exitcode 0 成功
+# @exitcode 2 member ID 非法
+# @exitcode 3 缺 etcdctl / 连接配置不完整
+# @exitcode 1 执行失败
+# @stability stable
+etcd_member_remove() {
+  local __id=${1:-} __bin=""
+  case "$__id" in
+    '' | *[!A-Fa-f0-9]*)
+      log_error "member ID 非法: ${__id:-（空）}"
+      return "$SK_USAGE"
+      ;;
+  esac
+  shift || true
+  __bin=$(etcd_client_bin)
+  if ! os_has_cmd "$__bin"; then
+    log_error "缺少 etcd 客户端: $__bin"
+    return "$SK_PRECOND"
+  fi
+  _etcd_conn_parse "$@" || return $?
+  _etcd_conn_resolve strict || return $?
+  if ! env ETCDCTL_API=3 "$__bin" ${_ETCD_CONN_ARGS[@]+"${_ETCD_CONN_ARGS[@]}"} member remove "$__id"; then
+    log_error "etcd member remove 失败: $__id"
+    return "$SK_ERR"
+  fi
+  return 0
+}
+
+# etcd_defrag [连接参数...] —— etcdctl defrag
+# @exitcode 0 成功
+# @exitcode 3 缺 etcdctl / 连接配置不完整
+# @exitcode 1 执行失败
+# @stability stable
+etcd_defrag() {
+  local __bin=""
+  __bin=$(etcd_client_bin)
+  if ! os_has_cmd "$__bin"; then
+    log_error "缺少 etcd 客户端: $__bin"
+    return "$SK_PRECOND"
+  fi
+  _etcd_conn_parse "$@" || return $?
+  _etcd_conn_resolve strict || return $?
+  if ! env ETCDCTL_API=3 "$__bin" ${_ETCD_CONN_ARGS[@]+"${_ETCD_CONN_ARGS[@]}"} defrag; then
+    log_error "etcd defrag 失败"
+    return "$SK_ERR"
+  fi
+  return 0
+}
+
+# etcd_compact REVISION [连接参数...] —— etcdctl compact
+# @exitcode 0 成功
+# @exitcode 2 revision 非法
+# @exitcode 3 缺 etcdctl / 连接配置不完整
+# @exitcode 1 执行失败
+# @stability stable
+etcd_compact() {
+  local __rev=${1:-} __bin=""
+  case "$__rev" in
+    '' | *[!0-9]*)
+      log_error "revision 必须为正整数: ${__rev:-（空）}"
+      return "$SK_USAGE"
+      ;;
+  esac
+  if [ "$__rev" -le 0 ]; then
+    log_error "revision 必须大于 0: $__rev"
+    return "$SK_USAGE"
+  fi
+  shift || true
+  __bin=$(etcd_client_bin)
+  if ! os_has_cmd "$__bin"; then
+    log_error "缺少 etcd 客户端: $__bin"
+    return "$SK_PRECOND"
+  fi
+  _etcd_conn_parse "$@" || return $?
+  _etcd_conn_resolve strict || return $?
+  if ! env ETCDCTL_API=3 "$__bin" ${_ETCD_CONN_ARGS[@]+"${_ETCD_CONN_ARGS[@]}"} compact "$__rev"; then
+    log_error "etcd compact 失败: revision=$__rev"
+    return "$SK_ERR"
+  fi
+  return 0
+}

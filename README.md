@@ -4,7 +4,7 @@
 
 离线可用、可交互、可扩展的 etcd 运维工具箱（CLI：`etcdtoolbox`）。专注 etcd 引擎/客户端能力，既可以直接管理普通 etcd 集群，也可以被 `k8stoolbox` 通过 `use_toolbox etcd` 复用。
 
-> 当前版本 **0.1.0**：连接 profile、统一连接参数接口、端点健康/状态、成员查询与快照 save/status/verify/restore 原语已实现。
+> 当前版本 **0.2.0**：连接 profile、统一连接参数接口、端点健康/状态、告警与 leader/raft 状态、成员管理、快照 save/status/verify/restore 以及 defrag/compact 维护操作原语已实现。
 
 > 统一官网：[OToolkit 工具箱矩阵](https://otoolkit.github.io/toolboxes/) · 人工使用：[离线使用指南](https://otoolkit.github.io/usage/) · 可选 AI：[AI 使用指南](https://otoolkit.github.io/ai-guide/) / [llms.txt](https://otoolkit.github.io/llms.txt) · 所属组织：[OToolkit](https://github.com/otoolkit)
 
@@ -12,7 +12,7 @@
 
 ## 与 k8stoolbox 的分层
 
-- 本工具箱负责 **etcd 引擎/客户端能力**：连接参数与证书处理、endpoint health/status、member list、db size、snapshot save/status/verify/restore。它不读取 `K8S_*` / `ETCD_*` 配置，也不依赖 k8s。
+- 本工具箱负责 **etcd 引擎/客户端能力**：连接参数与证书处理、endpoint health/status、alarms、leader/raft、member list/add/remove、db size、snapshot save/status/verify/restore、defrag/compact。它不读取 `K8S_*` / `ETCD_*` 配置，也不依赖 k8s。
 - `k8stoolbox` 保留 **Kubernetes 控制面编排与现场约定**：k3s/kubeadm 默认证书路径、备份目录与 manifest 契约、恢复时停控制面/切换数据目录/重启 kubelet 或 k3s、巡检上下文。需要 etcd 能力时按需 `use_toolbox etcd` 调用本工具箱的 `etcd_*` API。
 - 本仓库目录名为 `etcd`、CLI 为 `etcdtoolbox`；安装目录默认 `~/.local/share/etcd`，这样 `use_toolbox etcd` 可以在同级目录 / `~/.local/share/etcd` 找到它。
 
@@ -59,13 +59,15 @@ curl -fsSL https://raw.githubusercontent.com/otoolkit/etcd/main/install.sh | bas
 | `doctor` | 运行环境与工具链自检 |
 | `llms` | 打印离线 AI 参考（docs/llms.txt） |
 | `ai [guide\|commands\|recipes]` | AI Agent 机器接口 |
-| `cheat [list\|show TOPIC]` | 离线命令速查（snapshot/endpoint/member/keys/etcd） |
+| `cheat [list\|show TOPIC]` | 离线命令速查（snapshot/endpoint/member/maintenance/keys/etcd） |
 | `instance` | 连接 profile 管理（list/path/show/add/use/current/remove/validate） |
 | `info [-i NAME]` | 工具箱与连接 profile 概况（只读） |
 | `ping [-i NAME]` | 端点连通性/健康探测（失败返回 4） |
 | `health [scope] [--json]` | 工具箱基础健康巡检（退出码 1 表示有 FAIL） |
-| `endpoint <health\|status\|members\|db-size>` | 端点健康、端点状态、成员列表、DB 大小 |
+| `endpoint <health\|status\|members\|db-size\|alarms\|leader\|raft>` | 端点健康/状态、成员列表、DB 大小、告警、leader 与 raft 状态 |
+| `member <list\|add\|remove>` | 成员列表、加入与移除（add/remove 默认演练，--apply 才执行） |
 | `snapshot <save\|status\|verify\|restore>` | 快照保存、状态、校验与恢复到指定 data-dir |
+| `maintenance <defrag\|compact\|alarm-disarm>` | 维护操作（默认演练，--apply 才执行） |
 | `extend` | 扩展管理（list/path/new/doc） |
 | `embed` | 嵌出基础库到其他工程（to DIR / api） |
 | `api` | 打印公开 API |
@@ -110,6 +112,13 @@ etcd_health --endpoints https://127.0.0.1:2379 --cacert ca.crt
 etcd_endpoint_status --endpoints https://127.0.0.1:2379
 etcd_member_list --endpoints https://127.0.0.1:2379
 etcd_db_size --endpoints https://127.0.0.1:2379
+etcd_leader --endpoints https://127.0.0.1:2379
+etcd_raft_status --endpoints https://127.0.0.1:2379
+etcd_alarm_list --endpoints https://127.0.0.1:2379
+etcd_member_add etcd-4 https://10.0.0.14:2380 --endpoints https://127.0.0.1:2379
+etcd_member_remove <member-id> --endpoints https://127.0.0.1:2379
+etcd_defrag --endpoints https://127.0.0.1:2379
+etcd_compact 100 --endpoints https://127.0.0.1:2379
 etcd_snapshot_restore /tmp/etcd.snapshot /var/lib/etcd-restore
 ```
 
