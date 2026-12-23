@@ -137,6 +137,7 @@ out=$("$ENTRY" instance current 2>/dev/null)
 assert_eq "demo" "$out" "instance current returns demo"
 out=$("$ENTRY" info 2>/dev/null)
 assert_contains "$out" "etcdtoolbox" "info has toolbox name"
+assert_contains "$out" "version: $(tr -d '[:space:]' <"$TEST_ROOT/VERSION")" "info reports etcdtoolbox version"
 assert_contains "$out" "instance: demo" "info shows current instance"
 assert_contains "$out" "endpoints:" "info shows endpoints"
 
