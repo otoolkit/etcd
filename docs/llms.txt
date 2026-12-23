@@ -20,6 +20,7 @@
 version / doctor / llms / ai [guide|commands|recipes] / cheat [list|show TOPIC]
 instance list|path|show|add|use|current|remove|validate
 info [-i NAME] / ping [-i NAME] / health [scope] [--json]
+related [--json]
 snapshot save FILE | status FILE | verify FILE | restore FILE --data-dir DIR [--apply]
 endpoint health|status|members|db-size|alarms|leader|raft [-i NAME] [--endpoints URL] [--cacert FILE] [--cert FILE] [--key FILE]
 member list | add NAME --peer-urls URLS [--apply] | remove ID [--apply]
