@@ -53,4 +53,4 @@ ShellKit 工程：库在 `vendor/shellkit/`，随工程走，不改全局环境�
 
 ## 当前范围
 
-已实现（v0.2.0）：连接 profile、统一连接参数接口、健康/端点/成员查询、alarms、leader/raft 状态、成员 add/remove、快照 save/status/verify/restore 原语、defrag、compact。
+已实现（v0.2.1）：连接 profile、统一连接参数接口、健康/端点/成员查询、alarms、leader/raft 状态、成员 add/remove、快照 save/status/verify/restore 原语、defrag、compact。

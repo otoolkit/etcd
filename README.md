@@ -4,7 +4,7 @@
 
 离线可用、可交互、可扩展的 etcd 运维工具箱（CLI：`etcdtoolbox`）。专注 etcd 引擎/客户端能力，既可以直接管理普通 etcd 集群，也可以被 `k8stoolbox` 通过 `use_toolbox etcd` 复用。
 
-> 当前版本 **0.2.0**：连接 profile、统一连接参数接口、端点健康/状态、告警与 leader/raft 状态、成员管理、快照 save/status/verify/restore 以及 defrag/compact 维护操作原语已实现。
+> 当前版本 **0.2.1**：连接 profile、统一连接参数接口、端点健康/状态、告警与 leader/raft 状态、成员管理、快照 save/status/verify/restore 以及 defrag/compact 维护操作原语已实现。
 
 > 统一官网：[OToolkit 工具箱矩阵](https://otoolkit.github.io/toolboxes/) · 人工使用：[离线使用指南](https://otoolkit.github.io/usage/) · 可选 AI：[AI 使用指南](https://otoolkit.github.io/ai-guide/) / [llms.txt](https://otoolkit.github.io/llms.txt) · 所属组织：[OToolkit](https://github.com/otoolkit)
 
